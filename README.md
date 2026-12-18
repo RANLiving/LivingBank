@@ -108,6 +108,32 @@ Nenhum destes serviços pede cartão de crédito no tier grátis usado aqui.
    Os 4 horários no workflow (`cron:`) devem refletir os horários definidos no ecrã "Agendamento";
    se os alterares lá, atualiza também o ficheiro `.github/workflows/enable-banking-cron.yml`.
 
+## Entrada pela LivingAPP
+
+A LivingAPP (lançador de aplicações da empresa) pode abrir o LivingBank já com a sessão iniciada.
+Abre `<origem><ssoPath>?ticket=...&next=/caminho`; o bilhete é assinado com Ed25519, vale 60 s e
+uma só vez. O backend valida-o, procura o utilizador **ativo** pelo email (não cria utilizadores —
+quem não existir recebe uma mensagem de erro 403) e emite o mesmo JWT do login normal. O frontend
+guarda-o na rota `/sso` e segue para `next` (só caminhos locais; caso contrário `/`).
+
+Variáveis do backend (vazias = funcionalidade desligada, o endpoint responde 404):
+
+| Variável | Valor |
+|---|---|
+| `LIVINGAPP_SSO_KEY` | Chave pública copiada de LivingAPP → Administração → Definições (base64). Durante uma troca de chave podem ficar várias, separadas por vírgulas. |
+| `LIVINGAPP_SSO_ORIGIN` | Endereço público com que a LivingAPP abre o LivingBank, ex.: `https://livingbank.exemplo.pt`. Tem de coincidir com o endereço configurado na LivingAPP. |
+| `LIVINGAPP_SSO_FRONTEND_URL` | Opcional. Só quando o frontend está noutra origem que a API (ex.: Vercel + Render): URL do frontend para onde redirecionar. Vazio = mesma origem (`/sso`). |
+
+`ssoPath` a configurar na LivingAPP:
+
+- **Frontend e API na mesma origem** (API servida em `/api`): `/api/auth/livingapp`
+  (`GET` → redireciona para `/sso#token=...`).
+- **Frontend e API em origens diferentes**: `/sso` no endereço do frontend; a página envia o bilhete
+  para `POST /api/auth/livingapp` (`VITE_API_URL`). Neste caso `LIVINGAPP_SSO_ORIGIN` é o endereço do frontend.
+
+Em desenvolvimento: `dotnet user-secrets set "LIVINGAPP_SSO_KEY" "<chave>"` e
+`dotnet user-secrets set "LIVINGAPP_SSO_ORIGIN" "http://localhost:5173"`.
+
 ## Permissões por role
 
 | Ação | Admin | Manager | Viewer |

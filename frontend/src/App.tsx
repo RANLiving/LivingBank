@@ -15,6 +15,7 @@ import TermsPage from './pages/TermsPage';
 import ChangePasswordPage from './pages/ChangePasswordPage';
 import CompaniesPage from './pages/CompaniesPage';
 import SetPasswordPage from './pages/SetPasswordPage';
+import SsoPage from './pages/SsoPage';
 
 export default function App() {
   return (
@@ -24,6 +25,7 @@ export default function App() {
         <Route path="/privacy" element={<PrivacyPage />} />
         <Route path="/terms" element={<TermsPage />} />
         <Route path="/set-password" element={<SetPasswordPage />} />
+        <Route path="/sso" element={<SsoPage />} />
         <Route
           element={
             <ProtectedRoute>

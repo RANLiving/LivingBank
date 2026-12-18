@@ -46,3 +46,10 @@ services:
         sync: false
       - key: Cors__AllowedOrigins__0
         sync: false
+      # Entrada pela LivingAPP (opcional; vazio = desligada). Ver README.
+      - key: LIVINGAPP_SSO_KEY
+        sync: false
+      - key: LIVINGAPP_SSO_ORIGIN
+        sync: false
+      - key: LIVINGAPP_SSO_FRONTEND_URL
+        sync: false

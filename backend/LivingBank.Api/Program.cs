@@ -92,6 +92,7 @@ builder.Services.AddScoped<IAuditService, AuditService>();
 builder.Services.AddScoped<IJwtTokenService, JwtTokenService>();
 builder.Services.AddScoped<IEmailSender, SmtpEmailSender>();
 builder.Services.AddScoped<IUserInviteService, UserInviteService>();
+builder.Services.AddSingleton<ILivingAppSsoService, LivingAppSsoService>();
 
 // ---- Quartz (cron interno, verifica os 4 horários configurados a cada 5 min) ----
 builder.Services.AddQuartz(q =>
