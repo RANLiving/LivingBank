@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#F5F7FA"
+    android:orientation="vertical"
+    android:padding="10dp">
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="LivingBank"
+        android:textColor="#1F2A44"
+        android:textSize="14sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/status"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="A atualizar…"
+        android:textColor="#6B7280"
+        android:textSize="10sp" />
+
+    <TextView android:id="@+id/acc1" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="#1F2A44" android:textSize="12sp" android:visibility="gone" />
+    <TextView android:id="@+id/acc2" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="#1F2A44" android:textSize="12sp" android:visibility="gone" />
+    <TextView android:id="@+id/acc3" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="#1F2A44" android:textSize="12sp" android:visibility="gone" />
+    <TextView android:id="@+id/acc4" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="#1F2A44" android:textSize="12sp" android:visibility="gone" />
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:text="Últimos movimentos"
+        android:textColor="#6B7280"
+        android:textSize="10sp" />
+
+    <TextView android:id="@+id/mov1" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="#1F2A44" android:textSize="11sp" android:singleLine="true" android:visibility="gone" />
+    <TextView android:id="@+id/mov2" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="#1F2A44" android:textSize="11sp" android:singleLine="true" android:visibility="gone" />
+    <TextView android:id="@+id/mov3" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="#1F2A44" android:textSize="11sp" android:singleLine="true" android:visibility="gone" />
+</LinearLayout>

@@ -40,6 +40,20 @@ export async function loginWithBiometrics(): Promise<{ userName: string; passwor
   return { userName: credentials.username, password: credentials.password };
 }
 
+// Desbloqueio da app (sem ler credenciais): devolve true se a biometria foi aceite.
+export async function verifyUnlock(): Promise<boolean> {
+  if (!isNativePlatform()) return true;
+  try {
+    await NativeBiometric.verifyIdentity({
+      reason: 'Desbloquear LivingBank',
+      title: 'Desbloquear',
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export async function clearBiometricCredentials() {
   if (!isNativePlatform()) return;
   try {

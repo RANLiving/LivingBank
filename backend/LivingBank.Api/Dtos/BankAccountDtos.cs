@@ -17,7 +17,7 @@ public record CreateBankAccountRequest(
 public record BankAccountResponse(
     Guid Id, string Iban, string BankName, string DisplayName, string Currency,
     bool IsActive, DateTimeOffset? ConsentValidUntil, decimal? LatestBalance, DateTimeOffset? LatestBalanceDate,
-    int TransactionCount, Guid? CompanyId, string? CompanyName);
+    int TransactionCount, Guid? CompanyId, string? CompanyName, bool ConsentRevoked = false);
 
 public record AssignCompanyRequest(Guid? CompanyId);
 
@@ -26,7 +26,7 @@ public record BalanceResponse(long Id, string BalanceType, decimal Amount, strin
 public record TransactionResponse(
     long Id, decimal Amount, string Currency, string CreditDebitIndicator,
     DateOnly BookingDate, DateOnly? ValueDate, string Description, string? CounterpartyName, string Status,
-    bool IsExported);
+    bool IsExported, string? Category);
 
 public record PagedTransactionsResponse(List<TransactionResponse> Items, int Total, int Page, int PageSize);
 

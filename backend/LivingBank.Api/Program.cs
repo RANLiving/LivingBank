@@ -91,6 +91,8 @@ builder.Services.AddScoped<ITransactionExportService, TransactionExportService>(
 builder.Services.AddScoped<IAuditService, AuditService>();
 builder.Services.AddScoped<IJwtTokenService, JwtTokenService>();
 builder.Services.AddScoped<IEmailSender, SmtpEmailSender>();
+builder.Services.AddScoped<IBalanceAlertService, BalanceAlertService>();
+builder.Services.AddScoped<IDigestService, DigestService>();
 builder.Services.AddScoped<IUserInviteService, UserInviteService>();
 builder.Services.AddSingleton<ILivingAppSsoService, LivingAppSsoService>();
 
@@ -103,6 +105,13 @@ builder.Services.AddQuartz(q =>
         .ForJob(jobKey)
         .WithIdentity("ScheduledSyncJob-trigger")
         .WithSimpleSchedule(s => s.WithIntervalInMinutes(5).RepeatForever()));
+
+    var digestKey = new JobKey("DigestJob");
+    q.AddJob<LivingBank.Api.Jobs.DigestJob>(opts => opts.WithIdentity(digestKey));
+    q.AddTrigger(opts => opts
+        .ForJob(digestKey)
+        .WithIdentity("DigestJob-trigger")
+        .WithSimpleSchedule(s => s.WithIntervalInHours(1).RepeatForever()));
 });
 builder.Services.AddQuartzHostedService(options => options.WaitForJobsToComplete = true);
 
@@ -154,6 +163,7 @@ app.UseHttpsRedirection();
 app.UseCors("Frontend");
 
 app.UseMiddleware<ErrorHandlingMiddleware>();
+app.UseMiddleware<LivingBank.Api.Middleware.MinAppVersionMiddleware>();
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseMiddleware<PasswordExpiryMiddleware>();

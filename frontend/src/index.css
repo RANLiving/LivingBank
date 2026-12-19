@@ -262,3 +262,54 @@ input, select {
   color: var(--lb-text);
   font-weight: 600;
 }
+
+/* Contraste elevado (Definições > Modo de leitura). */
+html[data-contrast="high"] {
+  --lb-bg: #ffffff;
+  --lb-text: #000000;
+  --lb-text-muted: #000000;
+  --lb-border: #000000;
+  --lb-surface: #ffffff;
+  --lb-danger-bg: #ffffff;
+  --lb-success: #005c1a;
+}
+
+/* Tablet e ecrãs largos: dashboard em duas colunas e detalhe da conta lado a lado. */
+.lb-groups {
+  display: block;
+}
+.lb-two-col {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 16px;
+}
+@media (min-width: 900px) {
+  .lb-groups {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 20px;
+    align-items: start;
+  }
+  .lb-two-col {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+/* Aviso de consentimento bancário (repete-se até a conta ser ligada outra vez) */
+.lb-consent-banner {
+  background: #fff4e5;
+  border: 1px solid #f5a623;
+  border-radius: 8px;
+  padding: 0.75rem 1rem;
+  margin-bottom: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.lb-consent-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}

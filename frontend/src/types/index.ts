@@ -27,6 +27,7 @@ export interface BankAccount {
   currency: string;
   isActive: boolean;
   consentValidUntil: string | null;
+  consentRevoked: boolean;
   latestBalance: number | null;
   latestBalanceDate: string | null;
   transactionCount: number;
@@ -63,6 +64,7 @@ export interface Transaction {
   counterpartyName: string | null;
   status: string;
   isExported: boolean;
+  category: string | null;
 }
 
 export interface PagedTransactions {

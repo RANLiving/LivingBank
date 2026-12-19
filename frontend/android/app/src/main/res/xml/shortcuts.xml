@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="balances"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_balances_short"
+        android:shortcutLongLabel="@string/shortcut_balances_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="livingbank://accounts"
+            android:targetPackage="com.livingtours.livingbank"
+            android:targetClass="com.livingtours.livingbank.MainActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="settings"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_settings_short"
+        android:shortcutLongLabel="@string/shortcut_settings_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="livingbank://settings"
+            android:targetPackage="com.livingtours.livingbank"
+            android:targetClass="com.livingtours.livingbank.MainActivity" />
+    </shortcut>
+</shortcuts>

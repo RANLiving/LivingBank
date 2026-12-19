@@ -60,7 +60,7 @@ public class BankAccountsController(AppDbContext db, IAuditService auditService,
                 x.Account.IsActive, x.Account.ConsentValidUntil,
                 picked is not null ? (decimal?)picked.Amount : null,
                 picked is not null ? (DateTimeOffset?)picked.FetchedAt : null,
-                x.TransactionCount, x.Account.CompanyId, x.CompanyName);
+                x.TransactionCount, x.Account.CompanyId, x.CompanyName, x.Account.ConsentRevokedAt is not null);
         }).ToList();
 
         return Ok(result);
@@ -142,6 +142,9 @@ public class BankAccountsController(AppDbContext db, IAuditService auditService,
         [FromQuery] DateOnly? to,
         [FromQuery] string? search,
         [FromQuery] string? type,
+        [FromQuery] decimal? minAmount,
+        [FromQuery] decimal? maxAmount,
+        [FromQuery] string? category,
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 50)
     {
@@ -152,6 +155,10 @@ public class BankAccountsController(AppDbContext db, IAuditService auditService,
         if (from.HasValue) query = query.Where(t => t.BookingDate >= from.Value);
         if (to.HasValue) query = query.Where(t => t.BookingDate <= to.Value);
         if (type is "CRDT" or "DBIT") query = query.Where(t => t.CreditDebitIndicator == type);
+        // Valores em módulo (sem sinal): "entre 100 e 500" apanha débitos e créditos.
+        if (!string.IsNullOrWhiteSpace(category)) query = query.Where(t => t.Category == category);
+        if (minAmount.HasValue) query = query.Where(t => (t.Amount < 0 ? -t.Amount : t.Amount) >= minAmount.Value);
+        if (maxAmount.HasValue) query = query.Where(t => (t.Amount < 0 ? -t.Amount : t.Amount) <= maxAmount.Value);
         if (!string.IsNullOrWhiteSpace(search))
         {
             var term = search.Trim().ToLower();
@@ -165,10 +172,26 @@ public class BankAccountsController(AppDbContext db, IAuditService auditService,
             .OrderByDescending(t => t.BookingDate).ThenByDescending(t => t.Id)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
-            .Select(t => new TransactionResponse(t.Id, t.Amount, t.Currency, t.CreditDebitIndicator, t.BookingDate, t.ValueDate, t.Description, t.CounterpartyName, t.Status, t.IsExported))
+            .Select(t => new TransactionResponse(t.Id, t.Amount, t.Currency, t.CreditDebitIndicator, t.BookingDate, t.ValueDate, t.Description, t.CounterpartyName, t.Status, t.IsExported, t.Category))
             .ToListAsync();
 
         return Ok(new PagedTransactionsResponse(transactions, total, page, pageSize));
+    }
+
+    /// <summary>Define a categoria de um movimento à mão. Fica marcada como manual: as regras não a alteram.</summary>
+    [HttpPut("{id}/transactions/{txId:long}/category")]
+    [Authorize(Policy = Permissions.ViewTransactions)]
+    public async Task<IActionResult> SetTransactionCategory(Guid id, long txId, SetCategoryRequest request)
+    {
+        if (string.IsNullOrWhiteSpace(request.Category)) return BadRequest(new { error = "A categoria é obrigatória." });
+        var tx = await db.Transactions.FirstOrDefaultAsync(t => t.Id == txId && t.BankAccountId == id);
+        if (tx is null) return NotFound();
+
+        tx.Category = request.Category.Trim();
+        tx.CategoryManual = true;
+        await db.SaveChangesAsync();
+        await auditService.LogAsync(GetCurrentUserId(), "Transaction.SetCategory", $"movimento {txId} → {tx.Category}");
+        return NoContent();
     }
 
     /// <summary>

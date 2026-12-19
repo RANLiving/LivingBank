@@ -18,6 +18,7 @@ public class SyncServiceTests
 
     private SyncService Build(AppDbContext db) => new(
         db, _client, Microsoft.Extensions.Options.Options.Create(Options), _audit,
+        Substitute.For<IBalanceAlertService>(),
         Substitute.For<ILogger<SyncService>>());
 
     private static BankAccount SeedAccount(AppDbContext db, string? sessionId = "sess-1")
@@ -138,6 +139,35 @@ public class SyncServiceTests
         Assert.NotNull(log.FinishedAt);
     }
 
+    [Fact]
+    public async Task SyncAccount_Closed_Session_Marks_Consent_Revoked()
+    {
+        using var db = InMemoryDb.Create();
+        var a = SeedAccount(db);
+        _client.GetBalancesAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .Returns<Task<EbBalancesResponse>>(_ => throw new HttpRequestException(
+                "Enable Banking devolveu 401 Unauthorized: {\"code\":401,\"message\":\"CLOSED_SESSION\"}"));
+
+        await Assert.ThrowsAsync<HttpRequestException>(
+            () => Build(db).SyncAccountAsync(a.Id, SyncTrigger.Manual, null));
+
+        Assert.NotNull(db.BankAccounts.Single(x => x.Id == a.Id).ConsentRevokedAt);
+    }
+
+    [Fact]
+    public async Task SyncAccount_Success_Clears_Consent_Revoked()
+    {
+        using var db = InMemoryDb.Create();
+        var a = SeedAccount(db);
+        a.ConsentRevokedAt = DateTimeOffset.UtcNow.AddDays(-1);
+        db.SaveChanges();
+        SetupClient(Balances(("CLBD", "10.00")), Transactions(null));
+
+        await Build(db).SyncAccountAsync(a.Id, SyncTrigger.Manual, null);
+
+        Assert.Null(db.BankAccounts.Single(x => x.Id == a.Id).ConsentRevokedAt);
+    }
+
     // ---- Success path ----
 
     [Fact]
@@ -221,3 +251,4 @@ public class SyncServiceTests
         Assert.Contains("Enable Banking em baixo", log.ErrorMessage);
     }
 }
+

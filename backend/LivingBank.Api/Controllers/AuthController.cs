@@ -82,6 +82,24 @@ public class AuthController(
         return Ok(new LoginResponse(token, DateTime.UtcNow.AddMinutes(60), user.UserName!, user.FullName, roles, false));
     }
 
+    /// <summary>
+    /// Renova o JWT de um utilizador ainda autenticado (sessão deslizante). Só funciona
+    /// enquanto o token atual não expirou e a conta continua ativa.
+    /// </summary>
+    [HttpPost("refresh")]
+    [Authorize]
+    public async Task<ActionResult<LoginResponse>> Refresh()
+    {
+        var userId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)!.Value;
+        var user = await userManager.FindByIdAsync(userId);
+        if (user is null || !user.IsActive) return Unauthorized(new { error = "Sessão inválida." });
+
+        var roles = await userManager.GetRolesAsync(user);
+        var passwordExpired = PasswordPolicy.IsExpired(user, roles);
+        var token = jwtTokenService.GenerateToken(user, roles, passwordExpired);
+        return Ok(new LoginResponse(token, DateTime.UtcNow.AddMinutes(60), user.UserName!, user.FullName, roles, passwordExpired));
+    }
+
     /// <summary>Qualquer utilizador autenticado pode mudar a própria password a qualquer momento.</summary>
     [HttpPost("change-password")]
     [Authorize]

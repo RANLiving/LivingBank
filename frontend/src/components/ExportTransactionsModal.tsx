@@ -1,5 +1,9 @@
 import { useState, type CSSProperties, type FormEvent } from 'react';
+import { Capacitor } from '@capacitor/core';
 import { api } from '../api/client';
+import { shareNativeFile } from '../api/native';
+
+const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
 type Scope = 'All' | 'NotExported';
 type Period = 'Custom' | 'PreviousMonth' | 'PreviousQuarter' | 'PreviousSemester' | 'CurrentYear';
@@ -42,14 +46,19 @@ export default function ExportTransactionsModal({ accountId, onClose }: { accoun
       const match = disposition?.match(/filename="([^"]+)"|filename=([^;]+)/);
       const fileName = match?.[1] ?? match?.[2] ?? 'movimentos.xlsx';
 
-      const url = URL.createObjectURL(response.data);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = fileName;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      URL.revokeObjectURL(url);
+      if (Capacitor.isNativePlatform()) {
+        // Na app não há download de links: entrega o ficheiro ao menu de partilha do Android.
+        await shareNativeFile(fileName, response.data, XLSX_MIME);
+      } else {
+        const url = URL.createObjectURL(response.data);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = fileName;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        URL.revokeObjectURL(url);
+      }
 
       onClose();
     } catch (err: any) {

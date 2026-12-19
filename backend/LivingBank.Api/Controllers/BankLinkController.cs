@@ -128,9 +128,29 @@ public class BankLinkController(
     [HttpPost("save")]
     public async Task<ActionResult<BankAccountResponse>> SaveLinkedAccount(SaveLinkedAccountRequest request)
     {
-        var exists = await db.BankAccounts.AnyAsync(a => a.EnableBankingAccountId == request.AccountUid);
-        if (exists)
-            return Conflict(new { error = "Esta conta já está ligada." });
+        var existing = await db.BankAccounts.FirstOrDefaultAsync(a => a.EnableBankingAccountId == request.AccountUid);
+        if (existing is not null)
+        {
+            // Conta com consentimento revogado ou expirado: renova a sessão em vez de a tratar como duplicada.
+            var needsRenewal = existing.ConsentRevokedAt is not null
+                || existing.ConsentValidUntil is null
+                || existing.ConsentValidUntil <= DateTimeOffset.UtcNow;
+            if (!needsRenewal)
+                return Conflict(new { error = "Esta conta já está ligada." });
+
+            existing.SessionId = request.SessionId;
+            existing.ConsentValidUntil = DateTimeOffset.UtcNow.AddDays(90);
+            existing.ConsentRevokedAt = null;
+            existing.IsActive = true;
+            await db.SaveChangesAsync();
+
+            var renewUserId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+            await auditService.LogAsync(
+                renewUserId is not null ? Guid.Parse(renewUserId) : null,
+                "BankAccount.RenewConsent", $"conta={existing.DisplayName} iban={existing.Iban} banco={existing.BankName}");
+
+            return Ok(new BankAccountResponse(existing.Id, existing.Iban, existing.BankName, existing.DisplayName, existing.Currency, existing.IsActive, existing.ConsentValidUntil, null, null, 0, existing.CompanyId, null));
+        }
 
         var account = new Domain.Entities.BankAccount
         {

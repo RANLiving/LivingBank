@@ -21,6 +21,7 @@ public class SyncService(
     IEnableBankingClient enableBankingClient,
     IOptions<EnableBankingOptions> options,
     IAuditService auditService,
+    IBalanceAlertService balanceAlerts,
     ILogger<SyncService> logger) : ISyncService
 {
     private readonly EnableBankingOptions _options = options.Value;
@@ -57,6 +58,9 @@ public class SyncService(
             if (string.IsNullOrEmpty(account.SessionId))
                 throw new InvalidOperationException("Conta sem sessão de consentimento Enable Banking ativa.");
 
+            // Leitura bem-sucedida: o consentimento está válido de novo.
+            account.ConsentRevokedAt = null;
+
             var balancesResponse = await enableBankingClient.GetBalancesAsync(account.EnableBankingAccountId, ct);
             foreach (var b in balancesResponse.Balances)
             {
@@ -73,6 +77,9 @@ public class SyncService(
             }
             log.BalancesFetched = balancesResponse.Balances.Count;
 
+            // Regras de categoria carregadas uma vez por sync.
+            var categoryRules = await db.CategoryRules.Where(r => r.IsActive).ToListAsync(ct);
+
             string? continuationKey = null;
             var totalTransactions = 0;
             do
@@ -86,7 +93,7 @@ public class SyncService(
                         x => x.BankAccountId == account.Id && x.ExternalId == t.EntryReference, ct);
                     if (exists) continue;
 
-                    db.Transactions.Add(new Transaction
+                    var tx = new Transaction
                     {
                         BankAccountId = account.Id,
                         ExternalId = t.EntryReference,
@@ -98,7 +105,9 @@ public class SyncService(
                         Description = t.RemittanceInformation is { Count: > 0 } ? string.Join(" ", t.RemittanceInformation) : "",
                         CounterpartyName = t.Creditor?.Name ?? t.Debtor?.Name,
                         Status = t.Status
-                    });
+                    };
+                    tx.Category = CategoryClassifier.Classify(tx.Description, tx.CounterpartyName, categoryRules);
+                    db.Transactions.Add(tx);
                     totalTransactions++;
                 }
 
@@ -106,6 +115,12 @@ public class SyncService(
             } while (!string.IsNullOrEmpty(continuationKey));
 
             log.TransactionsFetched = totalTransactions;
+
+            // Alerta de saldo mínimo (usa o saldo principal, como no dashboard).
+            var mainBalance = BalanceSelector.Pick(balancesResponse.Balances.Select(b =>
+                (b.BalanceType, decimal.Parse(b.BalanceAmount.Amount, System.Globalization.CultureInfo.InvariantCulture))));
+            if (mainBalance is not null)
+                await balanceAlerts.EvaluateAsync(account.Id, mainBalance.Value, ct);
             log.Status = SyncStatus.Success;
             log.FinishedAt = DateTimeOffset.UtcNow;
 
@@ -123,6 +138,9 @@ public class SyncService(
             log.Status = SyncStatus.Failure;
             log.ErrorMessage = ex.Message;
             log.FinishedAt = DateTimeOffset.UtcNow;
+            // O banco fechou a sessão: a conta precisa de ser ligada outra vez (aviso até isso acontecer).
+            if (ex.Message.Contains("CLOSED_SESSION", StringComparison.OrdinalIgnoreCase))
+                account.ConsentRevokedAt = DateTimeOffset.UtcNow;
             db.SyncLogs.Add(log);
             await db.SaveChangesAsync(ct);
             throw;

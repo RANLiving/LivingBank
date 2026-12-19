@@ -4,7 +4,10 @@ import { api } from '../api/client';
 import type { BankAccount, Company, SyncStatus } from '../types';
 import { useAuth } from '../context/AuthContext';
 import CompanyAssignModal from '../components/CompanyAssignModal';
+import { ConsentLine } from '../components/ConsentBanner';
 import { formatCurrency } from '../utils/format';
+import { Capacitor } from '@capacitor/core';
+import { shareNativeText } from '../api/native';
 
 const COLLAPSE_KEY = 'lb_collapsed_company_groups';
 
@@ -13,6 +16,16 @@ function loadCollapsedState(): Record<string, boolean> {
     return JSON.parse(localStorage.getItem(COLLAPSE_KEY) ?? '{}');
   } catch {
     return {};
+  }
+}
+
+const ACCOUNTS_CACHE_KEY = 'lb_cache_accounts';
+
+function loadAccountsCache(): { at: string; accounts: BankAccount[] } | null {
+  try {
+    return JSON.parse(localStorage.getItem(ACCOUNTS_CACHE_KEY) ?? 'null');
+  } catch {
+    return null;
   }
 }
 
@@ -29,19 +42,31 @@ export default function DashboardPage() {
   const [statuses, setStatuses] = useState<Record<string, SyncStatus>>({});
   const [syncingId, setSyncingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [offlineAt, setOfflineAt] = useState<string | null>(null);
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>(loadCollapsedState);
   const [assigningAccount, setAssigningAccount] = useState<BankAccount | null>(null);
+  const [companyFilter, setCompanyFilter] = useState<string>('all');
 
   async function load() {
-    const { data } = await api.get<BankAccount[]>('/api/bank-accounts');
-    setAccounts(data);
-    const entries = await Promise.all(
-      data.map(async (a) => {
-        const { data: s } = await api.get<SyncStatus>(`/api/sync/status/${a.id}`);
-        return [a.id, s] as const;
-      }),
-    );
-    setStatuses(Object.fromEntries(entries));
+    try {
+      const { data } = await api.get<BankAccount[]>('/api/bank-accounts');
+      setAccounts(data);
+      setOfflineAt(null);
+      localStorage.setItem(ACCOUNTS_CACHE_KEY, JSON.stringify({ at: new Date().toISOString(), accounts: data }));
+      const entries = await Promise.all(
+        data.map(async (a) => {
+          const { data: s } = await api.get<SyncStatus>(`/api/sync/status/${a.id}`);
+          return [a.id, s] as const;
+        }),
+      );
+      setStatuses(Object.fromEntries(entries));
+    } catch (err) {
+      // Sem rede: mostra a última cópia guardada, com a data.
+      const cached = loadAccountsCache();
+      if (!cached || (err as { response?: unknown }).response) throw err;
+      setAccounts(cached.accounts);
+      setOfflineAt(cached.at);
+    }
   }
 
   useEffect(() => {
@@ -51,7 +76,8 @@ export default function DashboardPage() {
 
   const groups = useMemo<Group[]>(() => {
     const byCompany = new Map<string, Group>();
-    for (const a of accounts) {
+    const visible = companyFilter === 'all' ? accounts : accounts.filter((a) => (a.companyId ?? '__none__') === companyFilter);
+    for (const a of visible) {
       const key = a.companyId ?? '__none__';
       const name = a.companyName ?? 'Sem empresa';
       if (!byCompany.has(key)) byCompany.set(key, { key, name, accounts: [] });
@@ -61,7 +87,33 @@ export default function DashboardPage() {
     const withoutCompany = list.filter((g) => g.key === '__none__');
     const withCompany = list.filter((g) => g.key !== '__none__');
     return [...withoutCompany, ...withCompany];
-  }, [accounts]);
+  }, [accounts, companyFilter]);
+
+  // Resumo em texto (para partilhar): saldo de cada conta visível, agrupado por empresa.
+  function buildSummary(): string {
+    const lines = [`Resumo de saldos — ${new Date().toLocaleDateString('pt-PT')}`];
+    for (const group of groups) {
+      lines.push('', group.name);
+      for (const a of group.accounts) {
+        const balance = a.latestBalance === null ? 'sem saldo' : formatCurrency(a.latestBalance, a.currency);
+        lines.push(`  ${a.displayName}: ${balance}`);
+      }
+    }
+    return lines.join('\n');
+  }
+
+  async function handleShareSummary() {
+    const text = buildSummary();
+    if (Capacitor.isNativePlatform()) {
+      await shareNativeText('Resumo de saldos', text);
+    } else if (navigator.share) {
+      await navigator.share({ title: 'Resumo de saldos', text }).catch(() => undefined);
+    } else {
+      await navigator.clipboard.writeText(text);
+      setError(null);
+      alert('Resumo copiado para a área de transferência.');
+    }
+  }
 
   function toggleGroup(key: string) {
     setCollapsed((prev) => {
@@ -95,9 +147,29 @@ export default function DashboardPage() {
 
   return (
     <div>
-      <h1 style={{ fontSize: 24, marginBottom: 16 }}>Contas bancárias</h1>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginBottom: 16 }}>
+        <h1 style={{ fontSize: 24 }}>Contas bancárias</h1>
+        <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+          <select className="lb-input" value={companyFilter} onChange={(e) => setCompanyFilter(e.target.value)} aria-label="Filtrar por empresa">
+            <option value="all">Todas as empresas</option>
+            <option value="__none__">Sem empresa</option>
+            {companies.map((c) => (
+              <option key={c.id} value={c.id}>{c.name}</option>
+            ))}
+          </select>
+          <button className="lb-btn-outline" onClick={handleShareSummary} disabled={groups.length === 0}>
+            Partilhar resumo
+          </button>
+        </div>
+      </div>
       {error && <div className="lb-error-banner">{error}</div>}
+      {offlineAt && (
+        <div className="lb-error-banner">
+          Sem ligação. A mostrar dados de {new Date(offlineAt).toLocaleString('pt-PT')}.
+        </div>
+      )}
 
+      <div className="lb-groups">
       {groups.map((group) => {
         const isCollapsed = collapsed[group.key];
         const totals = groupTotals(group);
@@ -147,6 +219,7 @@ export default function DashboardPage() {
                       <div className="lb-muted" style={{ marginBottom: 4 }}>
                         {a.transactionCount} {a.transactionCount === 1 ? 'movimento' : 'movimentos'}
                       </div>
+                      <ConsentLine account={a} />
                       {status && (
                         <div className="lb-muted" style={{ marginBottom: 10 }}>
                           Leituras hoje: {status.todayCount}/{status.maxDaily} ({status.remaining} restantes)
@@ -172,8 +245,9 @@ export default function DashboardPage() {
           </div>
         );
       })}
+      </div>
 
-      {accounts.length === 0 && <p className="lb-muted">Nenhuma conta bancária configurada.</p>}
+      {accounts.length === 0 &&<p className="lb-muted">Nenhuma conta bancária configurada.</p>}
 
       {assigningAccount && (
         <CompanyAssignModal

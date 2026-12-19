@@ -4,4 +4,8 @@
     <string name="title_activity_main">LivingBank</string>
     <string name="package_name">com.livingtours.livingbank</string>
     <string name="custom_url_scheme">com.livingtours.livingbank</string>
+    <string name="shortcut_balances_short">Saldos</string>
+    <string name="shortcut_balances_long">Ver saldos</string>
+    <string name="shortcut_settings_short">Definições</string>
+    <string name="shortcut_settings_long">Abrir definições</string>
 </resources>

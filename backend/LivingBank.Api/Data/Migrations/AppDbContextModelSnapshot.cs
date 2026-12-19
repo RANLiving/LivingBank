@@ -218,6 +218,29 @@ namespace LivingBank.Api.Data.Migrations
                     b.ToTable("Balances");
                 });
 
+            modelBuilder.Entity("LivingBank.Api.Domain.Entities.BalanceAlertRule", b =>
+                {
+                    b.Property<Guid>("BankAccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsTriggered")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTimeOffset?>("LastTriggeredAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<decimal>("MinAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.HasKey("BankAccountId");
+
+                    b.ToTable("BalanceAlertRules");
+                });
+
             modelBuilder.Entity("LivingBank.Api.Domain.Entities.BankAccount", b =>
                 {
                     b.Property<Guid>("Id")
@@ -238,6 +261,9 @@ namespace LivingBank.Api.Data.Migrations
 
                     b.Property<Guid?>("CompanyId")
                         .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("ConsentRevokedAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<DateTimeOffset?>("ConsentValidUntil")
                         .HasColumnType("timestamp with time zone");
@@ -279,6 +305,73 @@ namespace LivingBank.Api.Data.Migrations
                     b.ToTable("BankAccounts");
                 });
 
+            modelBuilder.Entity("LivingBank.Api.Domain.Entities.Budget", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<Guid?>("CompanyId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int>("Month")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Year")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CompanyId", "Year", "Month", "Category")
+                        .IsUnique();
+
+                    b.ToTable("Budgets");
+                });
+
+            modelBuilder.Entity("LivingBank.Api.Domain.Entities.CategoryRule", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Keyword")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int>("Priority")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("IsActive", "Priority");
+
+                    b.ToTable("CategoryRules");
+                });
+
             modelBuilder.Entity("LivingBank.Api.Domain.Entities.Company", b =>
                 {
                     b.Property<Guid>("Id")
@@ -308,6 +401,42 @@ namespace LivingBank.Api.Data.Migrations
                         .IsUnique();
 
                     b.ToTable("Companies");
+                });
+
+            modelBuilder.Entity("LivingBank.Api.Domain.Entities.DuplicateDismissal", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<Guid>("BankAccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateOnly>("BookingDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Counterparty")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<DateTimeOffset>("DismissedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("DismissedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BankAccountId", "BookingDate", "Amount", "Counterparty");
+
+                    b.ToTable("DuplicateDismissals");
                 });
 
             modelBuilder.Entity("LivingBank.Api.Domain.Entities.ErrorLog", b =>
@@ -346,6 +475,63 @@ namespace LivingBank.Api.Data.Migrations
                     b.HasIndex("Timestamp");
 
                     b.ToTable("ErrorLogs");
+                });
+
+            modelBuilder.Entity("LivingBank.Api.Domain.Entities.PlannedItem", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<DateTimeOffset?>("ApprovedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("ApprovedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("BankAccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Counterparty")
+                        .HasColumnType("text");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("CreatedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateOnly>("DueDate")
+                        .HasColumnType("date");
+
+                    b.Property<bool>("RequiresApproval")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BankAccountId");
+
+                    b.HasIndex("Status", "DueDate");
+
+                    b.ToTable("PlannedItems");
                 });
 
             modelBuilder.Entity("LivingBank.Api.Domain.Entities.SyncLog", b =>
@@ -449,6 +635,12 @@ namespace LivingBank.Api.Data.Migrations
 
                     b.Property<DateOnly>("BookingDate")
                         .HasColumnType("date");
+
+                    b.Property<string>("Category")
+                        .HasColumnType("text");
+
+                    b.Property<bool>("CategoryManual")
+                        .HasColumnType("boolean");
 
                     b.Property<string>("CounterpartyIban")
                         .HasColumnType("text");
@@ -631,6 +823,17 @@ namespace LivingBank.Api.Data.Migrations
                     b.Navigation("BankAccount");
                 });
 
+            modelBuilder.Entity("LivingBank.Api.Domain.Entities.BalanceAlertRule", b =>
+                {
+                    b.HasOne("LivingBank.Api.Domain.Entities.BankAccount", "BankAccount")
+                        .WithOne()
+                        .HasForeignKey("LivingBank.Api.Domain.Entities.BalanceAlertRule", "BankAccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("BankAccount");
+                });
+
             modelBuilder.Entity("LivingBank.Api.Domain.Entities.BankAccount", b =>
                 {
                     b.HasOne("LivingBank.Api.Domain.Entities.Company", "Company")
@@ -639,6 +842,26 @@ namespace LivingBank.Api.Data.Migrations
                         .OnDelete(DeleteBehavior.SetNull);
 
                     b.Navigation("Company");
+                });
+
+            modelBuilder.Entity("LivingBank.Api.Domain.Entities.Budget", b =>
+                {
+                    b.HasOne("LivingBank.Api.Domain.Entities.Company", "Company")
+                        .WithMany()
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.Navigation("Company");
+                });
+
+            modelBuilder.Entity("LivingBank.Api.Domain.Entities.PlannedItem", b =>
+                {
+                    b.HasOne("LivingBank.Api.Domain.Entities.BankAccount", "BankAccount")
+                        .WithMany()
+                        .HasForeignKey("BankAccountId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("BankAccount");
                 });
 
             modelBuilder.Entity("LivingBank.Api.Domain.Entities.SyncLog", b =>

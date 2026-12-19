@@ -20,6 +20,10 @@ public class BankAccount
     public string? SessionId { get; set; }
     public DateTimeOffset? ConsentValidUntil { get; set; }
 
+    // Preenchido quando o banco devolve CLOSED_SESSION (consentimento revogado/expirado do lado do banco).
+    // Limpo quando a conta é ligada outra vez ou quando uma leitura volta a funcionar.
+    public DateTimeOffset? ConsentRevokedAt { get; set; }
+
     public bool IsActive { get; set; } = true;
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
 

@@ -24,4 +24,8 @@ public class Transaction
     // Movimentos nunca são eliminados da base de dados — só marcados como exportados.
     public bool IsExported { get; set; } = false;
     public DateTimeOffset? ExportedAt { get; set; }
+
+    // Categoria automática (regras de palavra-chave) ou manual. Se CategoryManual, o recálculo não a altera.
+    public string? Category { get; set; }
+    public bool CategoryManual { get; set; }
 }
